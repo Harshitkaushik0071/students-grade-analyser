@@ -1,0 +1,162 @@
+import csv
+import sys
+from typing import List, Dict
+
+GRADE_THRESHOLDS = [("A", 90), ("B", 80), ("C", 70), ("D", 60), ("F", 0)]
+PASS_MARK = 40
+
+
+# ----------------------- INPUT -----------------------
+
+def get_student_info_cli() -> List[Dict]:
+    students = []
+    print("\n--- Enter student details (type 'done' to finish) ---")
+
+    while True:
+        name = input("Name: ").strip()
+        if name.lower() == "done":
+            break
+        if not name:
+            print("Name cannot be empty.")
+            continue
+
+        while True:
+            try:
+                score = int(input(f"Score for {name} (0–100): "))
+                if 0 <= score <= 100:
+                    break
+                print("Score must be between 0 and 100.")
+            except ValueError:
+                print("Invalid number, try again.")
+
+        students.append({"Name": name, "Marks": score})
+
+    return students
+
+
+def read_student_csv(path: str) -> List[Dict]:
+    try:
+        with open(path, "r", encoding="utf-8") as f:
+            reader = csv.DictReader(f)
+            if not {"Name", "Marks"} <= set([h.capitalize() for h in reader.fieldnames]):
+                print("CSV needs 'Name' and 'Marks' headers.")
+                return []
+
+            result = []
+            for r in reader:
+                try:
+                    name = r.get("Name") or r.get("name")
+                    marks = int(r.get("Marks") or r.get("marks"))
+                    if 0 <= marks <= 100:
+                        result.append({"Name": name.strip(), "Marks": marks})
+                except:
+                    print(f"Skipped bad row: {r}")
+            return result
+    except FileNotFoundError:
+        print("File not found.")
+        return []
+
+
+def load_data() -> List[Dict]:
+    while True:
+        c = input("\nLoad data:\n1: Manual\n2: CSV File\nChoice: ").strip()
+        if c == "1":
+            return get_student_info_cli()
+        if c == "2":
+            return read_student_csv(input("CSV Path: "))
+        print("Invalid choice.")
+
+
+# ----------------------- STATS + GRADES -----------------------
+
+def get_grade(score: int) -> str:
+    return next(g for g, t in GRADE_THRESHOLDS if score >= t)
+
+
+def analyze_stats(scores: List[int]):
+    if not scores:
+        print("\nNo data to analyze.")
+        return
+    scores_sorted = sorted(scores)
+    n = len(scores_sorted)
+    mid = n // 2
+    median = (scores_sorted[mid] + scores_sorted[~mid]) / 2
+
+    print("\n--- Statistics ---")
+    print(f"Mean:   {sum(scores)/n:.2f}")
+    print(f"Median: {median:.2f}")
+    print(f"High:   {max(scores)}")
+    print(f"Low:    {min(scores)}")
+
+
+def apply_grades(students: List[Dict]) -> None:
+    print("\n--- Grade Distribution ---")
+    counts = {g: 0 for g, _ in GRADE_THRESHOLDS}
+
+    for s in students:
+        s["Grade"] = get_grade(s["Marks"])
+        counts[s["Grade"]] += 1
+
+    for g, t in GRADE_THRESHOLDS:
+        print(f"{g}: {counts[g]}")
+
+
+def pass_fail(students: List[Dict]):
+    passed = [s["Name"] for s in students if s["Marks"] >= PASS_MARK]
+    failed = [s["Name"] for s in students if s["Marks"] < PASS_MARK]
+
+    print("\n--- Pass / Fail ---")
+    print(f"Passed ({len(passed)}): {', '.join(passed) if passed else 'None'}")
+    print(f"Failed ({len(failed)}): {', '.join(failed) if failed else 'None'}")
+
+
+def print_table(students: List[Dict]):
+    if not students:
+        print("\nNo data to display.")
+        return
+
+    print("\n--- Final Scoreboard ---")
+    name_width = max(len(s["Name"]) for s in students)
+    header = f"{'Name':<{name_width}} | Score | Grade"
+    print(header)
+    print("-" * len(header))
+
+    for s in students:
+        icon = "✔️" if s["Marks"] >= PASS_MARK else "❌"
+        print(f"{s['Name']:<{name_width}} | {s['Marks']:>5} | {s['Grade']} {icon}")
+
+
+# ----------------------- MAIN -----------------------
+
+def run(students: List[Dict]):
+    if not students:
+        print("No student data loaded.")
+        return
+
+    scores = [s["Marks"] for s in students]
+    analyze_stats(scores)
+    apply_grades(students)
+    pass_fail(students)
+    print_table(students)
+
+
+def main():
+    students = []
+
+    while True:
+        print("\n1: Load Data\n2: Analyze\n3: Exit")
+        cmd = input("Choice: ").strip()
+
+        if cmd == "1":
+            students = load_data()
+        elif cmd == "2":
+            run(students)
+        elif cmd == "3":
+            print("Goodbye!")
+            sys.exit()
+        else:
+            print("Invalid choice.")
+
+
+if __name__ == "__main__":
+    main()
